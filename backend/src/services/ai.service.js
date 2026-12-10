@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { genreOptions } from "../models/material.model.js";
+import ApiError from "../utils/apiError.util.js";
 
 export const generateLearningMaterials = async (transcript) => {
     if (!transcript || typeof transcript !== "string" || !transcript.trim()) {
@@ -131,6 +132,32 @@ Return JSON using exactly this structure:
     } catch (error) {
         console.error("AI generation failed:", error.message);
 
-        throw new Error("Failed to generate learning materials");
+        const status = Number(error?.status ?? error?.statusCode);
+
+        if (status === 429) {
+            throw new ApiError(
+                429,
+                "The AI API limit has been reached. Please try again later."
+            );
+        }
+
+        if (status === 503) {
+            throw new ApiError(
+                503,
+                "The AI service is temporarily busy. Please try again shortly."
+            );
+        }
+
+        if ([400, 403, 404].includes(status)) {
+            throw new ApiError(
+                502,
+                "The AI model is unavailable or misconfigured. Please check the server's Gemini settings."
+            );
+        }
+
+        throw new ApiError(
+            502,
+            "The AI service could not generate learning materials. Please try again later."
+        );
     }
 };

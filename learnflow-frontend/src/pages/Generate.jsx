@@ -3,6 +3,35 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Sparkle, WarningCircle } from "@phosphor-icons/react";
 import { generateMaterials } from "../services/material.service.js";
 
+const getGenerationError = (error) => {
+  switch (error?.status) {
+    case 429:
+      return {
+        title: "AI API limit reached",
+        message:
+          "The AI API quota or rate limit has been reached. Please try again later.",
+      };
+    case 503:
+      return {
+        title: "AI service is busy",
+        message:
+          "The AI service is temporarily unavailable. Please wait a moment and try again.",
+      };
+    case 502:
+      return {
+        title: "AI model unavailable",
+        message:
+          error.message ||
+          "The AI model could not generate materials. Please check the server configuration.",
+      };
+    default:
+      return {
+        title: "Unable to generate materials",
+        message: error?.message || "Something went wrong. Please try again.",
+      };
+  }
+};
+
 function Generate() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -10,7 +39,7 @@ function Generate() {
   const youtubeUrl = location.state?.youtubeUrl;
   const retry = location.state?.retry ?? 0;
   const [status, setStatus] = useState("loading");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!youtubeUrl) {
@@ -43,7 +72,7 @@ function Generate() {
       } catch (err) {
         if (!isMounted) return;
 
-        setError(err.message || "Something went wrong.");
+        setError(getGenerationError(err));
         setStatus("error");
       }
     };
@@ -121,12 +150,10 @@ function Generate() {
             <WarningCircle size={32} weight="regular" aria-hidden="true" />
           </div>
 
-          <h1 className="text-2xl font-bold">
-            Unable to generate materials
-          </h1>
+          <h1 className="text-2xl font-bold">{error.title}</h1>
 
           <p className="mt-4 text-sm leading-7 text-gray-400">
-            {error}
+            {error.message}
           </p>
 
           <div className="mt-8 flex flex-col gap-3">
